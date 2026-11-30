@@ -328,7 +328,7 @@ try {
         $null = Disable-AzContextAutosave -Scope Process
 
         Log "Logging into service principal '$ProvisionerApplicationId'."
-        $provisionerSecret = ConvertTo-SecureString -String $ProvisionerApplicationSecret -AsPlainText -Force
+        $provisionerSecret = ConvertSecretToSecureString $ProvisionerApplicationSecret
         $provisionerCredential = [System.Management.Automation.PSCredential]::new($ProvisionerApplicationId, $provisionerSecret)
 
         # Use the given subscription ID if provided.

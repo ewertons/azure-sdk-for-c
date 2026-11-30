@@ -35,6 +35,16 @@ function Retry([scriptblock] $Action, [int] $Attempts = 5) {
     }
 }
 
+# ConvertSecretToSecureString wraps a secret that is already plain text when received (a script parameter or a
+# Microsoft Graph response) in a SecureString for the cmdlets that require one.
+function ConvertSecretToSecureString {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
+        Justification = 'The secret is received as plain text; this only wraps it for cmdlets that take a SecureString.')]
+    param([Parameter(Mandatory)] [string] $Secret)
+
+    ConvertTo-SecureString -String $Secret -AsPlainText -Force
+}
+
 # NewServicePrincipalWrapper creates an object from an AAD graph or Microsoft Graph service principal object type.
 # This is necessary to work around breaking changes introduced in Az version 7.0.0:
 # https://azure.microsoft.com/en-us/updates/update-your-apps-to-use-microsoft-graph-before-30-june-2022/
@@ -85,7 +95,7 @@ function NewServicePrincipalWrapper([string]$subscription, [string]$resourceGrou
             $password = New-Object -TypeName "Microsoft.Azure.PowerShell.Cmdlets.Resources.MSGraph.Models.ApiV10.MicrosoftGraphPasswordCredential"
             $password.DisplayName = "Password for $displayName"
             $credential = Retry { New-AzADSpCredential -PasswordCredentials $password -ServicePrincipalObject $servicePrincipal -ErrorAction 'Stop' }
-            $spPassword = ConvertTo-SecureString $credential.SecretText -AsPlainText -Force
+            $spPassword = ConvertSecretToSecureString $credential.SecretText
             $appId = $servicePrincipal.AppId
         }
         else {
@@ -93,7 +103,7 @@ function NewServicePrincipalWrapper([string]$subscription, [string]$resourceGrou
             # In 5.2.0 the password credential issue was fixed (see https://github.com/Azure/azure-powershell/pull/16690) but the
             # parameter set was changed making the above call fail due to a missing ServicePrincipalId parameter.
             $credential = Retry { $servicePrincipal | New-AzADSpCredential -ErrorAction 'Stop' }
-            $spPassword = ConvertTo-SecureString $credential.SecretText -AsPlainText -Force
+            $spPassword = ConvertSecretToSecureString $credential.SecretText
             $appId = $servicePrincipal.AppId
         }
     }
